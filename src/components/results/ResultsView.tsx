@@ -45,6 +45,30 @@ function setParam(key: string, value: string, defaultValue: string) {
   window.history.replaceState(null, "", query ? `/results?${query}` : "/results");
 }
 
+/**
+ * A query-string value mirrored in local state. Controls update instantly;
+ * the URL is updated alongside and catches up asynchronously. Reading the
+ * URL alone made React snap a clicked radio back for a frame (it resets
+ * controlled inputs to their prop straight after the event), which flickers
+ * and can make screen readers announce the old state.
+ */
+function useQueryState<T extends string>(key: string, parse: (value: string | null) => T, defaultValue: T) {
+  const searchParams = useSearchParams();
+  const fromUrl = parse(searchParams.get(key));
+  const [value, setValue] = useState(fromUrl);
+  // If the URL changes from elsewhere (e.g. arriving with different params), follow it.
+  const [lastUrlValue, setLastUrlValue] = useState(fromUrl);
+  if (fromUrl !== lastUrlValue) {
+    setLastUrlValue(fromUrl);
+    setValue(fromUrl);
+  }
+  const update = (next: T) => {
+    setValue(next);
+    setParam(key, next, defaultValue);
+  };
+  return [value, update] as const;
+}
+
 function Results() {
   // Quotes come from answers in sessionStorage, so render only in the browser.
   use(browser("Quotes are calculated from answers saved in sessionStorage."));
@@ -67,10 +91,9 @@ function Results() {
 }
 
 function QuoteResults({ answers, focusOnMount }: { answers: QuoteAnswers; focusOnMount: boolean }) {
-  const searchParams = useSearchParams();
   const announce = useAnnounce();
-  const sort = parseSort(searchParams.get("sort"));
-  const cover = parseCover(searchParams.get("cover"));
+  const [sort, setSort] = useQueryState<SortKey>("sort", parseSort, "price");
+  const [cover, setCover] = useQueryState<CoverFilter>("cover", parseCover, "all");
 
   const allQuotes = useMemo(() => getQuotes(answers), [answers]);
   const visible = sortQuotes(filterQuotes(allQuotes, cover), sort);
@@ -178,8 +201,8 @@ function QuoteResults({ answers, focusOnMount }: { answers: QuoteAnswers; focusO
         sort={sort}
         cover={cover}
         counts={counts}
-        onSortChange={(value: SortKey) => setParam("sort", value, "price")}
-        onCoverChange={(value: CoverFilter) => setParam("cover", value, "all")}
+        onSortChange={setSort}
+        onCoverChange={setCover}
       />
 
       <section aria-labelledby="results-heading" className="space-y-4">

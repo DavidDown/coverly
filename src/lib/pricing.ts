@@ -152,7 +152,10 @@ export function priceQuote(insurer: Insurer, profile: QuoteProfile, base = baseP
   );
 
   const annualPrice = Math.max(180, Math.round(premium + extrasCost));
-  const monthlyTotal = round2(annualPrice * (1 + insurer.monthlyUplift));
+  // Round the instalment first and derive the total from it, so "12 × monthly"
+  // always equals the total shown.
+  const monthlyPrice = round2((annualPrice * (1 + insurer.monthlyUplift)) / 12);
+  const monthlyTotal = round2(monthlyPrice * 12);
   const youngDriverExcess = profile.age < 25 ? 250 : 0;
   const learnerExcess = profile.licenceType === "provisional" ? 100 : 0;
   const compulsoryExcess = insurer.compulsoryExcess + youngDriverExcess + learnerExcess;
@@ -162,7 +165,7 @@ export function priceQuote(insurer: Insurer, profile: QuoteProfile, base = baseP
     insurer,
     coverLevel: insurer.coverLevel,
     annualPrice,
-    monthlyPrice: round2(monthlyTotal / 12),
+    monthlyPrice,
     monthlyTotal,
     compulsoryExcess,
     voluntaryExcess: profile.voluntaryExcess,

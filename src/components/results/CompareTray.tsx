@@ -30,22 +30,29 @@ export function CompareTray({ quotes, onRemove, onClear, onCompare }: CompareTra
     });
     observer.observe(tray);
 
-    // Browsers don't scroll on focus when the element is inside the viewport,
-    // even if it sits under this sticky bar, and scroll-padding doesn't change
-    // that. So nudge any newly focused control that the bar overlaps.
+    // Browsers don't reliably keep a focused control clear of a sticky bar:
+    // they skip scrolling when it's already in the viewport, and when they do
+    // scroll, it can happen after focusin. So check on the next frame, once the
+    // browser's own focus scrolling is done, and nudge the page if the bar
+    // still overlaps the control.
+    let frame = 0;
     const onFocusIn = (event: FocusEvent) => {
       const el = event.target;
       if (!(el instanceof HTMLElement) || tray.contains(el) || el.closest("dialog")) return;
-      const box = el.getBoundingClientRect();
-      const bar = tray.getBoundingClientRect();
-      if (box.bottom > bar.top && box.top < bar.bottom) {
-        window.scrollBy({ top: box.bottom - bar.top + 16, behavior: "instant" });
-      }
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const box = el.getBoundingClientRect();
+        const bar = tray.getBoundingClientRect();
+        if (box.bottom > bar.top && box.top < bar.bottom) {
+          window.scrollBy({ top: box.bottom - bar.top + 16, behavior: "instant" });
+        }
+      });
     };
     document.addEventListener("focusin", onFocusIn);
 
     return () => {
       observer.disconnect();
+      cancelAnimationFrame(frame);
       document.removeEventListener("focusin", onFocusIn);
       root.style.removeProperty("scroll-padding-bottom");
     };

@@ -37,7 +37,6 @@ const oneOf = (values: readonly string[], message: string) =>
 const MIN_DRIVER_AGE = 17;
 const MAX_DRIVER_AGE = 99;
 const MAX_START_DAYS = 30;
-const currentYear = new Date().getFullYear();
 
 const dateParts = z.object({ day: z.string(), month: z.string(), year: z.string() });
 
@@ -54,8 +53,12 @@ export const vehicleSchema = z.object({
   model: required("Enter the model of your car").max(40, "Model must be 40 characters or fewer"),
   year: required("Enter the year your car was made")
     .regex(/^\d{4}$/, "Year must include 4 numbers, like 2019")
-    .refine((v) => Number(v) >= 1980 && Number(v) <= currentYear, {
-      message: `Year must be between 1980 and ${currentYear}`,
+    .superRefine((v, ctx) => {
+      // Read the year at validation time, not module load, so it never goes stale.
+      const currentYear = new Date().getFullYear();
+      if (Number(v) < 1980 || Number(v) > currentYear) {
+        ctx.addIssue({ code: "custom", message: `Year must be between 1980 and ${currentYear}` });
+      }
     }),
   fuel: oneOf(optionValues(fuelTypes), "Select the fuel type"),
   value: required("Enter the estimated value of your car")
