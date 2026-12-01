@@ -63,6 +63,29 @@ pnpm dev          # http://localhost:3000
 | `pnpm build` / `pnpm start` | Production build and server |
 | `pnpm lint` | ESLint (Next.js rules plus `jsx-a11y` strict) |
 | `pnpm typecheck` | Generates route types, then runs `tsc --noEmit` |
+| `pnpm test` | Vitest unit tests |
+| `pnpm test:e2e` | Builds and serves production output on port 3100, then runs Playwright with axe |
+
+## Tests
+
+Before the first end-to-end run, install Playwright's browser once with `pnpm exec playwright install chromium`.
+
+**Unit tests (Vitest, `tests/unit`)** run against a fixed clock, so the date rules give the same results whenever they run:
+- date parsing and its error messages
+- every schema rule, including the cross-field checks (years licensed against age, no-claims years against years licensed)
+- the quote store: reading malformed or stale data, step completion, and the in-memory fallback used when storage is blocked
+- the pricing model: deterministic output, risk factors, extras, excess, monthly instalments that add up to the total shown, sorting and filtering
+
+**End-to-end tests (Playwright, `tests/e2e`)** run on a Pixel 7 profile and a desktop Chrome profile:
+- **Keyboard only:** a full quote using only Tab, Space, Enter, the arrow keys and typing.
+- **Focus and announcements:** focus moves to the first error (including date and cross-field errors), step changes are announced, and focus returns to the opener when the comparison dialog closes.
+- **Persistence:** answers survive Back, the browser back button and a refresh; you can't skip ahead; "Change" links return to the review page.
+- **Results:** sort and filter state kept in the URL, the three-quote compare limit with its reason, the dialog keeping focus out of the page behind it, and the table scrolling sideways by keyboard.
+- **WCAG 2.4.11:** focus is never covered by the compare tray at 390, 768, 834 and 1024 px.
+- **Hidden routes:** pages that Next.js keeps mounted in the background never show stale answers.
+- **axe:** WCAG 2.0–2.2 A/AA and best-practice rules on every route and state, including error states, filtered results, the blocked compare checkboxes, the open dialog and the 404 page.
+- **Layout:** no horizontal scrolling from 320 to 1280 px.
+- **Server output:** metadata, JSON-LD, robots.txt, the sitemap and security headers.
 
 ## Project structure
 
