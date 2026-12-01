@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { DemoBanner } from "@/components/layout/DemoBanner";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { site } from "@/lib/site";
@@ -37,7 +36,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <a href="#main" className="skip-link">
           Skip to main content
         </a>
-        <DemoBanner />
         <SiteHeader />
         <main id="main" tabIndex={-1} className="flex-1">
           {children}

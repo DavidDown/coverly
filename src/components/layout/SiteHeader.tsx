@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { buttonStyles } from "@/components/ui/Button";
+import { DemoBanner } from "./DemoBanner";
 import { Logo } from "./Logo";
 
 export function SiteHeader() {
   return (
     <header className="border-b border-subtle bg-white">
+      <DemoBanner />
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <Link href="/" className="inline-flex min-h-11 items-center gap-2 rounded-md">
           <Logo />
