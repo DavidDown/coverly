@@ -21,6 +21,9 @@ export function pageMetadata({
   absoluteTitle?: boolean;
 }): Metadata {
   const fullTitle = absoluteTitle ? title : `${title} | ${site.name}`;
+  // A page-level openGraph object replaces the one inherited from the root
+  // opengraph-image file, so reference the shared image explicitly.
+  const image = { url: "/opengraph-image", width: 1200, height: 630, alt: `${site.name}: ${site.tagline}` };
   return {
     title: absoluteTitle ? { absolute: title } : title,
     description,
@@ -33,11 +36,13 @@ export function pageMetadata({
       url: path,
       title: fullTitle,
       description,
+      images: [image],
     },
     twitter: {
       card: "summary_large_image",
       title: fullTitle,
       description,
+      images: [image],
     },
   };
 }

@@ -1,34 +1,86 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Coverly
 
-## Getting Started
+A car insurance quote journey built as a portfolio demo: a landing page, a four-step quote form and a results page where you can sort, filter and compare quotes.
 
-First, run the development server:
+> **Coverly is fictional.** The brand, insurers, prices and policies are mock data. Nothing you enter leaves the browser: answers are kept in `sessionStorage` for the current tab only.
+
+## What it shows
+
+| Route | What's there |
+| --- | --- |
+| `/` | Statically rendered landing page with full metadata (canonical, Open Graph, Twitter), a build-time OG image, and a JSON-LD graph (`Organization`, `WebSite`, `WebPage`, `FAQPage`). No page-level client JavaScript. |
+| `/quote` | Four steps (vehicle, main driver, cover, review), each validated by its own Zod schema through React Hook Form. Includes a progress indicator, answers kept across steps, refreshes and the back button, "Change" links on the review page, a mock registration lookup, and a "Use sample answers" shortcut. |
+| `/results` | Six mock quotes. Sort by price or total excess and filter by cover level (both kept in the URL), then compare two or three side by side in a native `<dialog>` table. Includes an empty state and a "See sample results" shortcut. |
+
+## Accessibility (target: WCAG 2.2 AA)
+
+- **Errors:** each message is linked to its control with `aria-describedby` and prefixed "Error:" for screen readers. After a failed submit, focus moves to the first invalid control in DOM order, including date parts and radio groups.
+- **Step changes** in the quote form move focus to the new step heading, announce "Step n of 4" in a polite live region, and update the page title.
+- **Grouped questions:** fieldsets and legends for radio, checkbox and date groups. Dates use GOV.UK-style separate day/month/year inputs, and `autocomplete` tokens are set for names, date of birth and postcode (1.3.5).
+- **Keyboard-complete:** every flow works with Tab, Space, Enter, the arrow keys and Esc. The comparison table's scrollable region is focusable so it can be scrolled from the keyboard.
+- **Compare limit:** when three quotes are selected, the other compare checkboxes use `aria-disabled` rather than `disabled`. They stay in the tab order and read out a visible reason. A natively disabled control would be skipped by Tab, so the reason would never be heard.
+- **Dialog:** the comparison opens in a native modal `<dialog>` (focus trap, Esc, inert background). Focus returns to the button that opened it however it closes.
+- **Focus not obscured (2.4.11):** the sticky compare tray scrolls any newly focused control clear of itself and keeps `scroll-padding-bottom` equal to its height.
+- **Visual design:** colour pairs are checked to AA contrast, there is one consistent focus ring, targets are at least 44px, and motion is reduced when the user prefers it.
+
+## Performance
+
+Every route is prerendered as static HTML. Measured on a production build as gzipped bytes on first load (HTML, JS and CSS):
+
+| Route | Total |
+| --- | --- |
+| `/` | ~188 kB |
+| `/quote` | ~237 kB |
+| `/results` | ~225 kB |
+
+About 174 kB of each is the Next.js and React runtime. There are no web fonts (system font stack) and no images except the generated OG image and icons.
+
+## Tech
+
+- Next.js 16 (App Router, Cache Components, Partial Prefetching), React 19, TypeScript (strict)
+- Tailwind CSS v4
+- React Hook Form 7 and Zod 4
+- pnpm only (a `preinstall` guard blocks npm and yarn)
+
+### Notes on Next.js 16
+
+- **Browser-only boundaries.** `/quote` and `/results` read `sessionStorage`, so they render inside `use(browser())` Suspense boundaries. The server prerenders the page heading and a placeholder.
+- **One source of truth for answers.** Next keeps recently visited routes mounted but hidden (React `<Activity>`). Answers are read through `useSyncExternalStore` over `sessionStorage` and saved on every change, so a hidden route never shows or writes stale answers.
+- **Shallow URL updates.** Quote steps (`?step=driver`) and results sort/filter (`?sort=excess&cover=tpft`) use `history.pushState`/`replaceState`, which Next keeps in sync with `useSearchParams` without a server round trip.
+
+## Getting started
+
+Requires Node.js 24 and pnpm (the version is pinned in `package.json#packageManager`).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+pnpm dev          # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Script | What it does |
+| --- | --- |
+| `pnpm dev` | Development server |
+| `pnpm build` / `pnpm start` | Production build and server |
+| `pnpm lint` | ESLint (Next.js rules plus `jsx-a11y` strict) |
+| `pnpm typecheck` | Generates route types, then runs `tsc --noEmit` |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Project structure
 
-## Learn More
+```
+src/
+  app/            routes, metadata files (OG image, icons, robots, sitemap)
+  components/
+    layout/       header, footer, demo banner
+    ui/           accessible form primitives and the live-region announcer
+    quote/        quote wizard, progress indicator, the four steps
+    results/      results view, quote card, toolbar, compare tray and dialog
+  lib/            schemas, quote store, mock pricing and insurers, SEO helpers
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Deploying to Vercel
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Import the repository as a new Vercel project. The framework preset is detected as Next.js.
+2. Under **Settings → Environment Variables**, add `ENABLE_EXPERIMENTAL_COREPACK` = `1`. Vercel then installs with the exact pnpm version in `packageManager`; without it, Vercel picks a pnpm version from the lockfile format.
+3. Optionally set `NEXT_PUBLIC_SITE_URL` (see `.env.example`) once the site has its final URL. If it's unset, Vercel builds use the project's production URL, and local builds use `http://localhost:3000`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Responses carry baseline security headers (`nosniff`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`). There is no Content-Security-Policy on purpose: a strict CSP needs per-request nonces for Next's inline scripts, which would make every page dynamic and lose static prerendering.

@@ -1,5 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { buttonStyles } from "@/components/ui/Button";
+
+// Next.js adds noindex to not-found responses itself.
+export const metadata: Metadata = {
+  title: "Page not found",
+};
 
 export default function NotFound() {
   return (
