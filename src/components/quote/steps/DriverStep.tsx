@@ -11,13 +11,13 @@ import { StepActions } from "../StepActions";
 import { useStepForm } from "../useStepForm";
 import { submitLabel, type StepFormProps } from "./types";
 
-export function DriverStep({ defaultValues, onSubmit, onLeave, onBack, fromReview }: StepFormProps<DriverValues>) {
+export function DriverStep({ defaultValues, onSubmit, onChange, onBack, fromReview }: StepFormProps<DriverValues>) {
   const {
     register,
     handleSubmit,
     formRef,
     formState: { errors },
-  } = useStepForm({ resolver: zodResolver(driverSchema), defaultValues, onLeave });
+  } = useStepForm({ resolver: zodResolver(driverSchema), defaultValues, onChange });
 
   return (
     <form ref={formRef} noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-8">

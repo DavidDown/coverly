@@ -14,13 +14,13 @@ import { submitLabel, type StepFormProps } from "./types";
 
 const coverOptions = coverLevels.map((c) => ({ value: c.id, label: c.name, hint: c.summary }));
 
-export function CoverStep({ defaultValues, onSubmit, onLeave, onBack, fromReview }: StepFormProps<CoverValues>) {
+export function CoverStep({ defaultValues, onSubmit, onChange, onBack, fromReview }: StepFormProps<CoverValues>) {
   const {
     register,
     handleSubmit,
     formRef,
     formState: { errors },
-  } = useStepForm({ resolver: zodResolver(coverSchema), defaultValues, onLeave });
+  } = useStepForm({ resolver: zodResolver(coverSchema), defaultValues, onChange });
 
   const example = addDays(todayUtc(), 7);
   const exampleText = `${example.getUTCDate()} ${example.getUTCMonth() + 1} ${example.getUTCFullYear()}`;

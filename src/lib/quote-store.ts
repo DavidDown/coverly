@@ -4,6 +4,7 @@
  * tab closes. Browser-only: call these from components that render inside a
  * `use(browser())` boundary or from event handlers.
  */
+import { useMemo, useSyncExternalStore } from "react";
 import {
   emptyCover,
   emptyDriver,
@@ -63,11 +64,52 @@ function mergeShape<T extends Record<string, unknown>>(empty: T, stored: unknown
   return out as T;
 }
 
-export function loadDraft(): QuoteDraft {
+/* ------------------------------------------------------------------------
+ * Storage-backed store. sessionStorage is the single source of truth, read
+ * through useSyncExternalStore. Next.js keeps recently visited routes mounted
+ * but hidden (React <Activity>); when a hidden route is shown again its
+ * subscription re-reads the snapshot, so /quote and /results never act on a
+ * stale copy of the answers.
+ *
+ * A module-level copy of the raw JSON backs the store, so it keeps working in
+ * memory if sessionStorage is full or blocked (e.g. some private modes).
+ * ---------------------------------------------------------------------- */
+
+let rawCache: string | null = null;
+const listeners = new Set<() => void>();
+
+function readRaw(): string {
+  if (rawCache === null) {
+    try {
+      rawCache = window.sessionStorage.getItem(STORAGE_KEY) ?? "";
+    } catch {
+      rawCache = "";
+    }
+  }
+  return rawCache;
+}
+
+function writeRaw(raw: string): void {
+  rawCache = raw;
+  try {
+    if (raw) window.sessionStorage.setItem(STORAGE_KEY, raw);
+    else window.sessionStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Keep working in memory for this visit.
+  }
+  listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** Parse stored JSON into a draft, tolerating missing or malformed data. */
+export function parseDraft(raw: string): QuoteDraft {
   const empty = emptyDraft();
   let stored: unknown;
   try {
-    const raw = window.sessionStorage.getItem(STORAGE_KEY);
     stored = raw ? JSON.parse(raw) : null;
   } catch {
     stored = null;
@@ -89,21 +131,48 @@ export function loadDraft(): QuoteDraft {
   return draft;
 }
 
+/** The current draft, re-rendering whenever it changes. Browser-only. */
+export function useDraft(): QuoteDraft {
+  const raw = useSyncExternalStore(subscribe, readRaw, () => "");
+  return useMemo(() => parseDraft(raw), [raw]);
+}
+
+export function loadDraft(): QuoteDraft {
+  return parseDraft(readRaw());
+}
+
 export function saveDraft(draft: QuoteDraft): void {
-  try {
-    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
-  } catch {
-    // Storage can be full or blocked (e.g. some private modes). The form still
-    // works in memory for this visit.
-  }
+  writeRaw(JSON.stringify(draft));
+}
+
+/** Read-modify-write against the latest stored draft (never a stale render copy). */
+export function updateDraft(update: (draft: QuoteDraft) => QuoteDraft): QuoteDraft {
+  const next = update(loadDraft());
+  saveDraft(next);
+  return next;
 }
 
 export function clearDraft(): void {
-  try {
-    window.sessionStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // ignore
-  }
+  writeRaw("");
+}
+
+/**
+ * Save one step's values. The step is marked complete when `markComplete`,
+ * stays complete while its values remain valid, and is unmarked otherwise.
+ */
+export function saveStep<S extends FormStepId>(
+  step: S,
+  values: QuoteDraft[S],
+  markComplete: boolean,
+): QuoteDraft {
+  return updateDraft((prev) => {
+    const valid = stepSchemas[step].safeParse(values).success;
+    const complete = (markComplete || prev.completed.includes(step)) && valid;
+    const completed = complete
+      ? formSteps.filter((s) => s === step || prev.completed.includes(s))
+      : prev.completed.filter((s) => s !== step);
+    return { ...prev, [step]: values, completed };
+  });
 }
 
 /** Index of the furthest step the user may open: the first incomplete one, or review. */

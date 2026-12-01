@@ -13,7 +13,7 @@ import { StepActions } from "../StepActions";
 import { useStepForm } from "../useStepForm";
 import { submitLabel, type StepFormProps } from "./types";
 
-export function VehicleStep({ defaultValues, onSubmit, onLeave, fromReview }: StepFormProps<VehicleValues>) {
+export function VehicleStep({ defaultValues, onSubmit, onChange, fromReview }: StepFormProps<VehicleValues>) {
   const {
     register,
     handleSubmit,
@@ -24,7 +24,7 @@ export function VehicleStep({ defaultValues, onSubmit, onLeave, fromReview }: St
     clearErrors,
     setFocus,
     formState: { errors, isSubmitted },
-  } = useStepForm({ resolver: zodResolver(vehicleSchema), defaultValues, onLeave });
+  } = useStepForm({ resolver: zodResolver(vehicleSchema), defaultValues, onChange });
 
   const [lookupMessage, setLookupMessage] = useState("");
 

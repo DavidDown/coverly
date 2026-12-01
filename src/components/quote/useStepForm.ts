@@ -10,17 +10,18 @@ import { useForm, type DefaultValues, type FieldValues, type Resolver } from "re
  * - After a failed submit, moves focus to the first invalid control in DOM
  *   order. RHF's built-in shouldFocusError cannot reach group-level errors
  *   such as a whole date, so controls are marked with data-invalid instead.
- * - Saves the current values (valid or not) when the step unmounts, so
- *   answers survive the browser back button and changing route.
+ * - Reports every change through `onChange`, so the draft is saved as the
+ *   user types: answers survive Back, the browser back button, a refresh and
+ *   a visit to another route.
  */
 export function useStepForm<T extends FieldValues>({
   resolver,
   defaultValues,
-  onLeave,
+  onChange,
 }: {
   resolver: Resolver<T>;
   defaultValues: T;
-  onLeave?: (values: T) => void;
+  onChange?: (values: T) => void;
 }) {
   const form = useForm<T>({
     resolver,
@@ -31,14 +32,18 @@ export function useStepForm<T extends FieldValues>({
   });
   const formRef = useRef<HTMLFormElement>(null);
   const { submitCount } = form.formState;
+  const { subscribe, getValues } = form;
 
   useEffect(() => {
     if (submitCount === 0) return;
     formRef.current?.querySelector<HTMLElement>("[data-invalid]")?.focus();
   }, [submitCount]);
 
-  const leave = useEffectEvent(() => onLeave?.(form.getValues()));
-  useEffect(() => () => leave(), []);
+  const persist = useEffectEvent(() => onChange?.(getValues()));
+  useEffect(
+    () => subscribe({ formState: { values: true }, callback: () => persist() }),
+    [subscribe],
+  );
 
   return { ...form, formRef };
 }

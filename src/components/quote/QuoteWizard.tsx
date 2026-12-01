@@ -3,22 +3,21 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { use, useEffect, useRef, useState } from "react";
 import { browser } from "react-dom";
-import { AnnouncerProvider, useAnnounce } from "@/components/ui/LiveRegion";
 import { Button } from "@/components/ui/Button";
+import { AnnouncerProvider, useAnnounce } from "@/components/ui/LiveRegion";
 import {
   allSteps,
   clearDraft,
   completedAnswers,
-  emptyDraft,
   formSteps,
   furthestStepIndex,
-  loadDraft,
   saveDraft,
+  saveStep,
+  useDraft,
   type FormStepId,
   type QuoteDraft,
 } from "@/lib/quote-store";
 import { sampleDraft } from "@/lib/sample-answers";
-import { stepSchemas } from "@/lib/schemas";
 import { QuoteProgress } from "./QuoteProgress";
 import { goToStep, parseStep, stepMeta } from "./steps";
 import { CoverStep } from "./steps/CoverStep";
@@ -42,21 +41,30 @@ function Wizard() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const announce = useAnnounce();
-  // `generation` is bumped when answers are replaced wholesale (sample answers,
-  // start again). Step forms are keyed on it so they remount with new
-  // defaults, and late saves from a replaced form are ignored.
-  const [state, setState] = useState(() => ({ draft: loadDraft(), generation: 0 }));
-  const { draft, generation } = state;
+  const draft = useDraft();
+  // Bumped when answers are replaced wholesale (sample answers, start again)
+  // so the step form remounts with the new values.
+  const [generation, setGeneration] = useState(0);
 
   // You can't skip ahead: show the requested step only if every earlier step is complete.
   const furthest = furthestStepIndex(draft.completed);
   const requested = parseStep(searchParams.get("step"));
   const stepIndex = Math.min(requested ? allSteps.indexOf(requested) : furthest, furthest);
   const step = allSteps[stepIndex];
-  const fromReview = searchParams.get("from") === "review" && step !== "review" && furthest === allSteps.length - 1;
+  const fromReview = searchParams.get("from") === "review" && step !== "review";
 
-  // Persist every change.
-  useEffect(() => saveDraft(draft), [draft]);
+  // Next.js keeps this route mounted but hidden after you navigate away, and
+  // re-runs effects when it's shown again. On re-show, remount the step form
+  // so it reflects answers changed elsewhere (e.g. sample answers on /results).
+  // Nothing is lost: every change is already saved.
+  const hasMounted = useRef(false);
+  useEffect(() => {
+    if (!hasMounted.current) {
+      hasMounted.current = true;
+      return;
+    }
+    setGeneration((g) => g + 1);
+  }, []);
 
   // Keep the URL in line with the step actually shown.
   useEffect(() => {
@@ -75,36 +83,18 @@ function Wizard() {
     announce(`${position}: ${stepMeta[step].title}`);
   }, [step, stepIndex, announce]);
 
-  /** Save a step's values. A step stays complete only while its values are valid. */
-  function save(stepId: FormStepId, values: QuoteDraft[FormStepId], markComplete: boolean) {
-    const fromGeneration = generation;
-    setState((prev) => {
-      if (prev.generation !== fromGeneration) return prev;
-      const valid = stepSchemas[stepId].safeParse(values).success;
-      const complete = markComplete || (valid && prev.draft.completed.includes(stepId));
-      const completed = complete
-        ? Array.from(new Set([...prev.draft.completed, stepId]))
-        : prev.draft.completed.filter((s) => s !== stepId);
-      return { ...prev, draft: { ...prev.draft, [stepId]: values, completed } };
-    });
-  }
-
-  function replaceDraft(next: QuoteDraft) {
-    setState((prev) => ({ draft: next, generation: prev.generation + 1 }));
-  }
-
-  function handleStepSubmit(stepId: FormStepId) {
-    return (values: QuoteDraft[FormStepId]) => {
-      save(stepId, values, true);
-      const nextIndex = allSteps.indexOf(stepId) + 1;
-      const updatedCompleted = new Set([...draft.completed, stepId]);
-      const allDone = formSteps.every((s) => updatedCompleted.has(s));
-      goToStep(fromReview && allDone ? "review" : allSteps[nextIndex]);
+  function handleSubmit<S extends FormStepId>(stepId: S) {
+    return (values: QuoteDraft[S]) => {
+      const saved = saveStep(stepId, values, true);
+      const allDone = formSteps.every((s) => saved.completed.includes(s));
+      goToStep(fromReview && allDone ? "review" : allSteps[allSteps.indexOf(stepId) + 1]);
     };
   }
 
-  function handleLeave(stepId: FormStepId) {
-    return (values: QuoteDraft[FormStepId]) => save(stepId, values, false);
+  function handleChange<S extends FormStepId>(stepId: S) {
+    return (values: QuoteDraft[S]) => {
+      saveStep(stepId, values, false);
+    };
   }
 
   function goBack() {
@@ -112,13 +102,14 @@ function Wizard() {
   }
 
   function applySampleAnswers() {
-    replaceDraft(sampleDraft());
+    saveDraft(sampleDraft());
+    setGeneration((g) => g + 1);
     goToStep("review");
   }
 
   function startAgain() {
     clearDraft();
-    replaceDraft(emptyDraft());
+    setGeneration((g) => g + 1);
     goToStep("vehicle");
   }
 
@@ -154,8 +145,8 @@ function Wizard() {
         <VehicleStep
           key={key}
           defaultValues={draft.vehicle}
-          onSubmit={handleStepSubmit("vehicle")}
-          onLeave={handleLeave("vehicle")}
+          onSubmit={handleSubmit("vehicle")}
+          onChange={handleChange("vehicle")}
           fromReview={fromReview}
         />
       )}
@@ -163,8 +154,8 @@ function Wizard() {
         <DriverStep
           key={key}
           defaultValues={draft.driver}
-          onSubmit={handleStepSubmit("driver")}
-          onLeave={handleLeave("driver")}
+          onSubmit={handleSubmit("driver")}
+          onChange={handleChange("driver")}
           onBack={goBack}
           fromReview={fromReview}
         />
@@ -173,8 +164,8 @@ function Wizard() {
         <CoverStep
           key={key}
           defaultValues={draft.cover}
-          onSubmit={handleStepSubmit("cover")}
-          onLeave={handleLeave("cover")}
+          onSubmit={handleSubmit("cover")}
+          onChange={handleChange("cover")}
           onBack={goBack}
           fromReview={fromReview}
         />

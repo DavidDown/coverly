@@ -30,8 +30,8 @@
     color: var(--color-ink);
     background: #fff;
     -webkit-text-size-adjust: 100%;
-    /* Keep focused elements clear of the results compare tray (WCAG 2.4.11). */
-    scroll-padding-bottom: 7rem;
+    /* Default; CompareTray sets this to its own height while it's shown (WCAG 2.4.11). */
+    scroll-padding-bottom: 1rem;
   }
 
   body {
@@ -83,4 +83,9 @@
     top: 0.75rem;
     outline-color: var(--color-brand);
   }
+}
+
+/* Stop the page scrolling behind an open modal dialog. */
+html:has(dialog[open]:modal) {
+  overflow: hidden;
 }
