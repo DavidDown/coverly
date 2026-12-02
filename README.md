@@ -64,7 +64,9 @@ pnpm dev          # http://localhost:3000
 | `pnpm lint` | ESLint (Next.js rules plus `jsx-a11y` strict) |
 | `pnpm typecheck` | Generates route types, then runs `tsc --noEmit` |
 | `pnpm test` | Vitest unit tests |
-| `pnpm test:e2e` | Builds and serves production output on port 3100, then runs Playwright with axe |
+| `pnpm test:e2e` | Builds and serves production output on port 3100, then runs Playwright with axe (with `CI` set, it serves an existing build instead) |
+
+GitHub Actions (`.github/workflows/ci.yml`) runs install, typecheck, lint, unit tests, build and the end-to-end tests on every push and pull request to `main`, using the pnpm and Node.js versions from `package.json`.
 
 ## Tests
 
