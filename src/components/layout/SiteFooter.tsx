@@ -13,7 +13,7 @@ export function SiteFooter() {
           </p>
         </div>
         <nav aria-label="Footer">
-          <ul className="space-y-1">
+          <ul className="flex flex-wrap gap-x-6 gap-y-1">
             <li>
               <Link href="/" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-ink">
                 Home

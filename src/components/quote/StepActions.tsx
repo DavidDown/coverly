@@ -13,11 +13,11 @@ export function StepActions({
   return (
     <div className="flex flex-wrap items-center gap-3 border-t border-subtle pt-6">
       {onBack ? (
-        <Button variant="secondary" onClick={onBack}>
+        <Button variant="secondary" size="lg" onClick={onBack}>
           {backLabel}
         </Button>
       ) : null}
-      <Button type="submit" className="sm:min-w-40">
+      <Button type="submit" size="lg">
         {submitLabel}
       </Button>
     </div>
